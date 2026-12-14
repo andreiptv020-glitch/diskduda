@@ -1,0 +1,27 @@
+{
+  "expo": {
+    "name": "DiskDuda",
+    "slug": "diskduda",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "diskduda",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "backgroundColor": "#0f3d2e"
+    },
+    "android": {
+      "package": "com.diskduda.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#0f3d2e"
+      }
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "O DiskDuda usa suas fotos para cadastrar imagens de produtos."
+        }
+      ]
+    ]
+  }
+}
