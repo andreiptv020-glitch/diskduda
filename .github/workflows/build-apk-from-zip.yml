@@ -85,6 +85,7 @@ jobs:
           set -euo pipefail
           cd "$APP_DIR"
           npm install
+          npx expo install expo-asset
 
       - name: Gerar projeto Android do Expo
         shell: bash
