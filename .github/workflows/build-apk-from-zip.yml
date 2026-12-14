@@ -1,0 +1,111 @@
+name: Build APK from ZIP
+
+on:
+  workflow_dispatch:
+    inputs:
+      zip_file:
+        description: "Nome ou caminho do ZIP do aplicativo no repositorio"
+        required: true
+        default: "diskduda-app.zip"
+        type: string
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - "**.zip"
+      - ".github/workflows/build-apk-from-zip.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    name: Gerar APK a partir do ZIP
+    runs-on: ubuntu-latest
+    env:
+      ZIP_FILE: ${{ github.event.inputs.zip_file || 'diskduda-app.zip' }}
+
+    steps:
+      - name: Baixar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Configurar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Extrair ZIP e localizar aplicativo
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [ ! -f "$ZIP_FILE" ]; then
+            echo "::error::ZIP nao encontrado: $ZIP_FILE"
+            echo "Arquivos ZIP encontrados no repositorio:"
+            find . -maxdepth 3 -type f -name "*.zip" -print
+            exit 1
+          fi
+
+          rm -rf app-src
+          mkdir -p app-src
+          unzip -q "$ZIP_FILE" -d app-src
+
+          APP_DIR=""
+          if [ -f "app-src/package.json" ]; then
+            APP_DIR="app-src"
+          elif [ -f "app-src/diskduda-app/package.json" ]; then
+            APP_DIR="app-src/diskduda-app"
+          else
+            PACKAGE_JSON="$(find app-src -type d -name node_modules -prune -o -type f -name package.json -print | head -n 1)"
+            if [ -n "$PACKAGE_JSON" ]; then
+              APP_DIR="$(dirname "$PACKAGE_JSON")"
+            fi
+          fi
+
+          if [ -z "$APP_DIR" ] || [ ! -f "$APP_DIR/App.js" ]; then
+            echo "::error::Nao encontrei package.json e App.js dentro do ZIP."
+            find app-src -maxdepth 4 -type f | head -n 100
+            exit 1
+          fi
+
+          echo "APP_DIR=$APP_DIR" >> "$GITHUB_ENV"
+          echo "Aplicativo encontrado em: $APP_DIR"
+          ls -la "$APP_DIR"
+
+      - name: Instalar dependencias
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$APP_DIR"
+          npm install
+
+      - name: Gerar projeto Android do Expo
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$APP_DIR"
+          if [ ! -d android ]; then
+            npx expo prebuild --platform android --no-install
+          fi
+
+      - name: Gerar APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$APP_DIR/android"
+          chmod +x gradlew
+          ./gradlew assembleRelease
+
+      - name: Publicar APK como artefato
+        uses: actions/upload-artifact@v4
+        with:
+          name: diskduda-apk
+          path: ${{ env.APP_DIR }}/android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
